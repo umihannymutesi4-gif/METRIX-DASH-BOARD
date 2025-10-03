@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simplent Launch Tracker — Manual BI Dashboard</title>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+/* =======================
+   Base Styles & Variables
+   ======================= */
+:root {
+  --bg-1:#071029;
+  --bg-2:#0b2133;
+  --card:#0e2433;
+  --muted:#9fb0c4;
+  --text:#e6f0f6;
+  --accent:#2bb0ff;
+  --success:#16a34a;
+  --warning:#f59e0b;
+  --danger:#ef4444;
+  --radius:12px;
+  --maxw:1200px;
+}
+
+body {
+  margin:0;
+  font-family:Inter,system-ui,sans-serif;
+  background:linear-gradient(180deg,var(--bg-1),var(--bg-2));
+  color:var(--text);
+  padding:18px;
+}
+
+.container{max-width:var(--maxw);margin:0 auto;}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;}
+.brand{display:flex;align-items:center;gap:12px;}
+.logo{width:48px;height:48px;background:linear-gradient(135deg,var(--accent),#3b82f6);display:flex;align-items:center;justify-content:center;font-weight:700;color:#042133;border-radius:10px;}
+h1{margin:0;font-size:18px;}
+.lead{color:var(--muted);font-size:13px;}
+.kpi-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px;}
+.kpi-card{background:var(--card);padding:14px;border-radius:var(--radius);box-shadow:0 8px 28px rgba(2,6,23,0.6);border:1px solid rgba(255,255,255,0.02);}
+.kpi-label{color:var(--muted);font-size:13px;}
+.kpi-value{font-size:20px;font-weight:700;margin-top:6px;}
+.runway-healthy{background:linear-gradient(180deg,rgba(22,163,74,0.12),var(--card));border:1px solid rgba(22,163,74,0.14);}
+.runway-caution{background:linear-gradient(180deg,rgba(245,158,11,0.08),var(--card));border:1px solid rgba(245,158,11,0.12);}
+.runway-critical{background:linear-gradient(180deg,rgba(239,68,68,0.08),var(--card));border:1px solid rgba(239,68,68,0.12);}
+.trend{font-weight:700;display:inline-flex;align-items:center;gap:8px;}
+.trend.up{color:var(--success);}
+.trend.down{color:var(--danger);}
+.layout{display:grid;grid-template-columns:1fr 420px;gap:12px;}
+@media(max-width:980px){.layout{grid-template-columns:1fr;}}
+.card{background:var(--card);padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 6px 20px rgba(2,6,23,0.6);}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;}
+input[type="text"], input[type="number"]{width:100%;padding:10px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--text);}
+button{padding:10px 12px;border-radius:8px;border:none;background:var(--accent);color:#042433;cursor:pointer;font-weight:600;}
+button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);}
+button.danger{background:var(--danger);color:white;}
+.error{color:var(--danger);font-size:13px;margin-top:6px;}
+table{width:100%;border-collapse:collapse;margin-top:12px;}
+th, td{padding:8px;text-align:left;font-size:13px;border-bottom:1px solid rgba(255,255,255,0.03);}
+th{color:var(--muted);font-weight:700;}
+.small{font-size:12px;color:var(--muted);}
+.progress-track{height:12px;background:rgba(255,255,255,0.04);border-radius:999px;overflow:hidden;width:100%;}
+.progress-fill{height:100%;width:0%;background:linear-gradient(90deg,var(--danger),var(--accent));transition:width 400ms ease;border-radius:999px;}
+.muted{color:var(--muted);}
+.center{text-align:center;}
+footer{margin-top:16px;color:var(--muted);font-size:12px;text-align:center;}
+.chart-container{margin-top:12px;background:var(--card);padding:12px;border-radius:var(--radius);}
+</style>
+</head>
+
+<body>
+<div class="container">
+  <header>
+    <div class="brand">
+      <div class="logo">S</div>
+      <div>
+        <h1>Simplent Launch Tracker</h1>
+        <div class="lead">Manual input, localStorage persistence, executive BI KPIs.</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- KPI Panel -->
+  <section class="kpi-panel" aria-label="Top KPIs">
+    <div id="kpi_runway_card" class="kpi-card">
+      <div class="kpi-label">Runway (months)</div>
+      <div id="kpi_runway_value" class="kpi-value">—</div>
+      <div class="small muted">Cash / Avg Burn</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Latest MRR</div>
+      <div id="kpi_latest_mrr" class="kpi-value">€0</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Net Revenue Growth (MoM)</div>
+      <div id="kpi_net_rev" class="kpi-value">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Customer Growth Rate (CGR MoM)</div>
+      <div id="kpi_cgr" class="kpi-value">—</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Average Monthly Burn</div>
+      <div id="kpi_avg_burn" class="kpi-value">€0</div>
+      <div class="small muted">Avg OpEx</div>
+      <div class="progress-track"><div id="burn_progress" class="progress-fill"></div></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Total Revenue</div>
+      <div id="kpi_total_rev" class="kpi-value">€0</div>
+    </div>
+  </section>
+
+  <div class="layout">
+    <!-- Left: Data Entry & History -->
+    <div>
+      <div class="card">
+        <h3>Add Monthly Metrics</h3>
+        <form id="entryForm" novalidate>
+          <label>Month/Period<input type="text" id="period" required></label>
+          <label>MRR (€)<input type="number" step="0.01" min="0" id="mrr" required></label>
+          <label>New Customers<input type="number" step="1" min="0" id="new_customers" required></label>
+          <label>Customer Churn<input type="number" step="1" min="0" id="churn" required></label>
+          <label>OpEx (€)<input type="number" step="0.01" min="0" id="opex" required></label>
+          <label>Cash Balance (€)<input type="number" step="0.01" min="0" id="cash_balance" required></label>
+          <div class="form-actions">
+            <button type="submit">Add Entry</button>
+            <button type="button" class="secondary" id="clearBtn">Clear All</button>
+          </div>
+          <div class="error" id="formError" role="status" aria-live="polite"></div>
+        </form>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3>Historical Entries</h3>
+        <div style="overflow:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Period</th><th>MRR (€)</th><th>New Cust.</th><th>Churn</th><th>OpEx (€)</th><th>Cash (€)</th><th class="center">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="entriesBody">
+              <tr><td colspan="7" class="small">No entries yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Charts & Detailed KPIs -->
+    <div>
+      <div class="card chart-container">
+        <h3>Financial Trends (MRR & OpEx)</h3>
+        <canvas id="chartFinancial"></canvas>
+      </div>
+
+      <div class="card chart-container">
+        <h3>Adoption & Retention (New vs Churn)</h3>
+        <canvas id="chartAdoption"></canvas>
+      </div>
+
+      <div class="card chart-container">
+        <h3>Conversion Trend vs MRR</h3>
+        <canvas id="chartConversion"></canvas>
+      </div>
+
+      <div class="card chart-container">
+        <h3>Feature Engagement (Latest Month)</h3>
+        <canvas id="chartFeatures"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <footer>Built for Simplent — fully manual BI dashboard, data persisted locally.</footer>
+</div>
+
+<script>
+/* ===============================
+   Dashboard Manual BI Logic
+   =============================== */
+(function(){
+const STORAGE_KEY='simplent_financial_data';
+let data=loadData();
+
+/* ---------- DOM Elements ---------- */
+const entryForm=document.getElementById('entryForm');
+const entriesBody=document.getElementById('entriesBody');
+const formError=document.getElementById('formError');
+const clearBtn=document.getElementById('clearBtn');
+
+const kpi_runway_card=document.getElementById('kpi_runway_card');
+const kpi_runway_value=document.getElementById('kpi_runway_value');
+const kpi_latest_mrr=document.getElementById('kpi_latest_mrr');
+const kpi_net_rev=document.getElementById('kpi_net_rev');
+const kpi_cgr=document.getElementById('kpi_cgr');
+const kpi_avg_burn=document.getElementById('kpi_avg_burn');
+const kpi_total_rev=document.getElementById('kpi_total_rev');
+const burn_progress=document.getElementById('burn_progress');
+
+/* ---------- Chart Instances ---------- */
+let chartFinancial=null;
+let chartAdoption=null;
+let chartConversion=null;
+let chartFeatures=null;
+
+/* ---------- Helper Functions ---------- */
+// Load data from localStorage
+function loadData(){
+  const raw=localStorage.getItem(STORAGE_KEY);
+  return raw?JSON.parse(raw):[];
+}
+
+// Save data to localStorage
+function saveData(){
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+}
+
+// Validate form inputs
+function validateForm(fields){
+  for(const f of fields){
+    if(f.value.trim()==='' || (f.type==='number' && isNaN(f.value))){
+      return false;
+    }
+  }
+  return true;
+}
+
+// Recalculate KPIs
+function calculateKPIs(){
+  if(!data.length)return updateKPIUIEmpty();
+
+  const latest=data[data.length-1];
+  const avgBurn=data.reduce((sum,d)=>sum+d.opex,0)/data.length;
+  const totalRev=data.reduce((sum,d)=>sum+d.mrr,0);
+
+  // Runway
+  const runway=avgBurn>0? (latest.cash_balance/avgBurn).toFixed(1):'—';
+  kpi_runway_value.textContent=runway;
+  kpi_runway_card.classList.remove('runway-healthy','runway-caution','runway-critical');
+  if(runway==='—'){} 
+  else if(runway>6) kpi_runway_card.classList.add('runway-healthy');
+  else if(runway>=4) kpi_runway_card.classList.add('runway-caution');
+  else kpi_runway_card.classList.add('runway-critical');
+
+  // Latest MRR
+  kpi_latest_mrr.textContent=`€${latest.mrr.toLocaleString()}`;
+
+  // Net Revenue Growth MoM
+  if(data.length>=2){
+    const prev=data[data.length-2].mrr;
+    const revGrowth=((latest.mrr-prev)/prev*100).toFixed(1);
+    kpi_net_rev.innerHTML=`<span class="trend ${revGrowth>=0?'up':'down'}">${revGrowth>=0?'▲':'▼'} ${Math.abs(revGrowth)}%</span>`;
+  }else kpi_net_rev.textContent='—';
+
+  // Customer Growth Rate
+  if(data.length>=2){
+    const prevC=data[data.length-2].new_customers;
+    const cgr=((latest.new_customers-prevC)/prevC*100).toFixed(1);
+    kpi_cgr.innerHTML=`<span class="trend ${cgr>=0?'up':'down'}">${cgr>=0?'▲':'▼'} ${Math.abs(cgr)}%</span>`;
+  }else kpi_cgr.textContent='—';
+
+  // Average Burn
+  kpi_avg_burn.textContent=`€${avgBurn.toFixed(2)}`;
+  const burnPct=Math.min(100,(latest.opex/avgBurn)*100);
+  burn_progress.style.width=burnPct+'%';
+
+  // Total Revenue
+  kpi_total_rev.textContent=`€${totalRev.toLocaleString()}`;
+}
+
+// Reset KPI panel when no data
+function updateKPIUIEmpty(){
+  kpi_runway_value.textContent='—';
+  kpi_latest_mrr.textContent='€0';
+  kpi_net_rev.textContent='—';
+  kpi_cgr.textContent='—';
+  kpi_avg_burn.textContent='€0';
+  kpi_total_rev.textContent='€0';
+  burn_progress.style.width='0%';
+}
+
+/* ---------- Render Table ---------- */
+function renderTable(){
+  if(!data.length){
+    entriesBody.innerHTML='<tr><td colspan="7" class="small">No entries yet.</td></tr>';
+    return;
+  }
+  entriesBody.innerHTML='';
+  data.forEach((d,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td>${d.period}</td>
+      <td>€${d.mrr.toLocaleString()}</td>
+      <td>${d.new_customers}</td>
+      <td>${d.churn}</td>
+      <td>€${d.opex.toLocaleString()}</td>
+      <td>€${d.cash_balance.toLocaleString()}</td>
+      <td class="center"><button class="danger" onclick="deleteEntry(${i})">Delete</button></td>
+    `;
+    entriesBody.appendChild(tr);
+  });
+}
+
+/* ---------- Delete Entry ---------- */
+window.deleteEntry=function(index){
+  if(confirm('Delete this entry?')){
+    data.splice(index,1);
+    saveData();
+    renderTable();
+    calculateKPIs();
+    updateCharts();
+  }
+};
+
+/* ---------- Charts ---------- */
+function updateCharts(){
+  const labels=data.map(d=>d.period);
+  const mrrs=data.map(d=>d.mrr);
+  const opexs=data.map(d=>d.opex);
+  const newCust=data.map(d=>d.new_customers);
+  const churns=data.map(d=>d.churn);
+
+  // Conversion Trend (mock 10-20% conversion)
+  const conversion=data.map(d=>Math.min(20,Math.max(5,(d.mrr/1000)*10)));
+
+  // Feature Engagement (simulated last month)
+  const featLabels=["Navigation Score","Scam Protection Score"];
+  const lastMonth=data[data.length-1]||{mrr:0};
+  const featData=[Math.min(100,lastMonth.mrr*0.1),Math.min(100,lastMonth.mrr*0.05)];
+
+  if(chartFinancial) chartFinancial.destroy();
+  chartFinancial=new Chart(document.getElementById('chartFinancial').getContext('2d'),{
+    type:'line',
+    data:{
+      labels:labels,
+      datasets:[
+        {label:'MRR (€)',data:mrrs,borderColor:'#2bb0ff',backgroundColor:'rgba(43,176,255,0.2)',tension:0.3},
+        {label:'OpEx (€)',data:opexs,borderColor:'#ef4444',backgroundColor:'rgba(239,68,68,0.2)',tension:0.3}
+      ]
+    },
+    options:{responsive:true,plugins:{legend:{position:'top'}}}
+  });
+
+  if(chartAdoption) chartAdoption.destroy();
+  chartAdoption=new Chart(document.getElementById('chartAdoption').getContext('2d'),{
+    type:'line',
+    data:{
+      labels:labels,
+      datasets:[
+        {label:'New Customers',data:newCust,borderColor:'#16a34a',tension:0.3},
+        {label:'Customer Churn',data:churns,borderColor:'#f59e0b',tension:0.3}
+      ]
+    },
+    options:{responsive:true,plugins:{legend:{position:'top'}}}
+  });
+
+  if(chartConversion) chartConversion.destroy();
+  chartConversion=new Chart(document.getElementById('chartConversion').getContext('2d'),{
+    type:'line',
+    data:{
+      labels:labels,
+      datasets:[
+        {label:'MRR (€)',data:mrrs,borderColor:'#2bb0ff',tension:0.3},
+        {label:'Free→Premium Conversion (%)',data:conversion,borderColor:'#facc15',tension:0.3}
+      ]
+    },
+    options:{responsive:true,plugins:{legend:{position:'top'}}}
+  });
+
+  if(chartFeatures) chartFeatures.destroy();
+  chartFeatures=new Chart(document.getElementById('chartFeatures').getContext('2d'),{
+    type:'bar',
+    data:{
+      labels:featLabels,
+      datasets:[{label:'Engagement Score',data:featData,backgroundColor:['#2bb0ff','#f59e0b'] }]
+    },
+    options:{responsive:true,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100}}}
+  });
+}
+
+/* ---------- Event Listeners ---------- */
+entryForm.addEventListener('submit',function(e){
+  e.preventDefault();
+  formError.textContent='';
+  const fields=[period,mrr,new_customers,churn,opex,cash_balance];
+  if(!validateForm(fields)){
+    formError.textContent='All fields must be filled with valid values.';
+    return;
+  }
+
+  // Add entry
+  data.push({
+    period:period.value.trim(),
+    mrr:parseFloat(mrr.value),
+    new_customers:parseInt(new_customers.value),
+    churn:parseInt(churn.value),
+    opex:parseFloat(opex.value),
+    cash_balance:parseFloat(cash_balance.value)
+  });
+
+  saveData();
+  renderTable();
+  calculateKPIs();
+  updateCharts();
+  entryForm.reset();
+});
+
+clearBtn.addEventListener('click',function(){
+  if(confirm('Clear all data?')){
+    data=[];
+    saveData();
+    renderTable();
+    calculateKPIs();
+    updateCharts();
+  }
+});
+
+/* ---------- Initial Render ---------- */
+renderTable();
+calculateKPIs();
+updateCharts();
+
+})();
+</script>
+</body>
+</html>
